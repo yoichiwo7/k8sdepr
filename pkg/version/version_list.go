@@ -71,6 +71,7 @@ var DeprecationInfoList = []DeprecationInfo{
 	{"rbac.authorization.k8s.io/v1alpha1", "RoleList", "v1.17.0", "v1.20.0", "rbac.authorization.k8s.io/v1"},
 
 	// Removed in 1.22
+	{"apiregistration.k8s.io/v1beta1", "APIService", "v1.19.0", "v1.22.0", "apiregistration.k8s.io/v1"},
 	{"extensions/v1beta1", "Ingress", "v1.14.0", "v1.22.0", "networking.k8s.io/v1beta1"},
 
 	// Unknown Removal, but deprecated

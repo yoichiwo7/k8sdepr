@@ -21,6 +21,8 @@ const Doc = `find kubernetes api deprecation/removal in target version.
 // apiPackagePrefixes are the import path prefixes of packages that define Kubernetes API types.
 var apiPackagePrefixes = []string{
 	"k8s.io/api/",
+	"k8s.io/apiextensions-apiserver/pkg/apis/", // CustomResourceDefinition
+	"k8s.io/kube-aggregator/pkg/apis/",         // APIService
 }
 
 var Analyzer = &analysis.Analyzer{

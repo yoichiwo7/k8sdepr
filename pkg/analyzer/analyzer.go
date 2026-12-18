@@ -18,7 +18,9 @@ import (
 const Doc = `find kubernetes api deprecation/removal in target version.
 -targetVersion must be set to run the check.`
 
-// apiPackagePrefixes are the import path prefixes of packages that define Kubernetes API types.
+// apiPackagePrefixes are the import path prefixes of packages that define the APIs served by
+// kube-apiserver itself: built-in resources, CustomResourceDefinition and APIService.
+// Types of CRDs that other projects define are out of scope.
 var apiPackagePrefixes = []string{
 	"k8s.io/api/",
 	"k8s.io/apiextensions-apiserver/pkg/apis/", // CustomResourceDefinition

@@ -25,3 +25,10 @@ func TestK8sMixCheck(t *testing.T) {
 	targetVersion = "v1.17.0"
 	analysistest.Run(t, analysistest.TestData(), Analyzer, "mix")
 }
+
+// TestK8sTypeBasedCheck analyzes several packages in one run. The packages are
+// analyzed in parallel, so `go test -race` also checks the shared deprecation data.
+func TestK8sTypeBasedCheck(t *testing.T) {
+	targetVersion = "v1.22.0"
+	analysistest.Run(t, analysistest.TestData(), Analyzer, "groups", "crd", "imports", "shadow")
+}

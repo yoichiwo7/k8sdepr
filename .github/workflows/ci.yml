@@ -9,12 +9,33 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Lint and Test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: jdx/mise-action@v5
-      - run: mise run lint
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.11
+      - run: mise run lint:go
       - run: mise run test
+
+  actions:
+    name: Check Actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.11
+      - run: mise run lint:actions
+      - run: mise run verify:actions
+        env:
+          GH_TOKEN: ${{ github.token }}

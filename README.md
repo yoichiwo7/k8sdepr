@@ -84,11 +84,27 @@ k8sdepr -targetVersion v1.16.0 ./...
 Development tools and tasks are managed with [mise](https://mise.jdx.dev/).
 
 ```bash
-# Install tools (Go, golangci-lint) pinned in mise.toml
+# Install tools pinned in mise.toml, exactly as recorded in mise.lock
 mise install
 
 # Run lint / test / build
-mise run lint
+mise run lint      # lint:go + lint:actions
 mise run test
 mise run build
+
+# Lint GitHub Actions workflows and .github/workflows/actions.lock
+mise run lint:actions
+```
+
+Tool versions, download URLs and checksums are locked in `mise.lock`, and `locked = true` makes mise
+install only what it records. After changing `[tools]` in `mise.toml`, run `mise lock` and commit both files.
+
+GitHub Actions dependencies are locked to commits in `.github/workflows/actions.lock`
+([workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)).
+After adding a workflow or changing any `uses:`, update the lockfile and commit it with the workflows.
+`gh-actions-lock` reads your `gh` login or `GH_TOKEN`.
+
+```bash
+mise run lock:actions    # pin actions and update actions.lock
+mise run verify:actions  # check actions.lock without changing files
 ```

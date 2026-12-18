@@ -5,22 +5,28 @@ on:
     tags:
       - v*
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - uses: jdx/mise-action@v5
-      - run: mise run test
-      - uses: goreleaser/goreleaser-action@v7
+      - uses: jdx/mise-action@v5.6.2
         with:
-          version: "~> v2"
-          args: release --clean
+          version: 2026.12.11
+          cache: false
+      - run: mise run test
+      - run: mise run release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

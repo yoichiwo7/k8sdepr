@@ -108,3 +108,14 @@ After adding a workflow or changing any `uses:`, update the lockfile and commit 
 mise run lock:actions    # pin actions and update actions.lock
 mise run verify:actions  # check actions.lock without changing files
 ```
+
+Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Go modules and GitHub Actions,
+waiting 7 days after a release before proposing it. Action updates also update `actions.lock`.
+Dependabot does not update tools in `mise.toml`; bump them by hand and refresh `mise.lock`:
+
+```bash
+mise outdated --bump   # list newer tool versions
+# edit the versions under [tools] in mise.toml
+mise lock              # record the new versions and checksums in mise.lock
+mise install           # then commit mise.toml and mise.lock together
+```

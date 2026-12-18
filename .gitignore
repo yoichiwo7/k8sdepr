@@ -13,3 +13,7 @@
 
 # Dependency directories (remove the comment below to include it)
 vendor/
+
+# Build output of `mise run build` and goreleaser
+/k8sdepr
+/dist/

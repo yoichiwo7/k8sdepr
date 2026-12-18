@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.11
       - run: mise run lint:go
       - run: mise run test
 
@@ -31,6 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: jdx/mise-action@v5.6.2
+        with:
+          version: 2026.12.11
       - run: mise run lint:actions
       - run: mise run verify:actions
         env:

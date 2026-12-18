@@ -108,3 +108,5 @@ After adding a workflow or changing any `uses:`, update the lockfile and commit 
 mise run lock:actions    # pin actions and update actions.lock
 mise run verify:actions  # check actions.lock without changing files
 ```
+
+Dependabot updates Go modules and GitHub Actions. It does not update tools in `mise.toml`.

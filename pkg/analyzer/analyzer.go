@@ -46,7 +46,7 @@ type kubeAPISelector struct {
 	Selector   *ast.SelectorExpr
 }
 
-func run(pass *analysis.Pass) (interface{}, error) {
+func run(pass *analysis.Pass) (any, error) {
 	if !semver.IsValid(targetVersion) {
 		return nil, fmt.Errorf("invalid semver: %v", targetVersion)
 	}

@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - wip
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run lint
+      - run: mise run test

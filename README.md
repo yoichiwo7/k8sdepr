@@ -78,3 +78,17 @@ k8sdepr -targetVersion v1.15.0 ./...
 # Check against v1.16.0 -> Detects lots of API removal
 k8sdepr -targetVersion v1.16.0 ./...
 ```
+
+# Development
+
+Development tools and tasks are managed with [mise](https://mise.jdx.dev/).
+
+```bash
+# Install tools (Go, golangci-lint) pinned in mise.toml
+mise install
+
+# Run lint / test / build
+mise run lint
+mise run test
+mise run build
+```

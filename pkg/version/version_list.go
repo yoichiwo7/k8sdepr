@@ -1,5 +1,7 @@
 package version
 
+import "sync"
+
 // DeprecationInfo is Kubernetes API deprecation/removal information
 type DeprecationInfo struct {
 	// TODO: Add yaml notation
@@ -16,14 +18,9 @@ type DeprecationKey struct {
 	Kind       string
 }
 
-var deprecationMap map[DeprecationKey]DeprecationInfo = nil
-
 // GetDeprecationMap returns Kubernetes API deprecation/removal map
-func GetDeprecationMap() map[DeprecationKey]DeprecationInfo {
-	if deprecationMap != nil {
-		return deprecationMap
-	}
-	deprecationMap = map[DeprecationKey]DeprecationInfo{}
+var GetDeprecationMap = sync.OnceValue(func() map[DeprecationKey]DeprecationInfo {
+	deprecationMap := map[DeprecationKey]DeprecationInfo{}
 	for _, depr := range DeprecationInfoList {
 		key := DeprecationKey{APIVersion: depr.APIVersion, Kind: depr.Kind}
 		value := DeprecationInfo{
@@ -36,7 +33,7 @@ func GetDeprecationMap() map[DeprecationKey]DeprecationInfo {
 		deprecationMap[key] = value
 	}
 	return deprecationMap
-}
+})
 
 // DeprecationInfoList is a set of apiVersions and if they are deprecated or not.
 // The list is copied from FairwindsOps/pluto.

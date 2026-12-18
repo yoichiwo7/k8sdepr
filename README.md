@@ -88,7 +88,7 @@ Development tools and tasks are managed with [mise](https://mise.jdx.dev/).
 mise install
 
 # Run lint / test / build
-mise run lint
+mise run lint      # lint:go + lint:actions
 mise run test
 mise run build
 
@@ -102,6 +102,6 @@ After adding a workflow or changing any `uses:`, update the lockfile and commit 
 `gh-actions-lock` reads your `gh` login or `GH_TOKEN`.
 
 ```bash
-mise run actions:lock    # pin actions and update actions.lock
-mise run actions:verify  # check actions.lock without changing files
+mise run lock:actions    # pin actions and update actions.lock
+mise run verify:actions  # check actions.lock without changing files
 ```

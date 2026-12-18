@@ -5,26 +5,30 @@ golangci-lint = "2.16.0"
 gh-actions-lock = "0.5.1"
 shellcheck = "0.12.0"
 
+[tasks.build]
+description = "Build k8sdepr binary"
+run = 'go build -ldflags "-s -w" -o k8sdepr'
+
 [tasks.test]
 description = "Run tests"
 run = "go test -race ./..."
 
 [tasks.lint]
-description = "Run golangci-lint"
+description = "Run all linters"
+depends = ["lint:*"]
+
+[tasks."lint:go"]
+description = "Lint Go code with golangci-lint"
 run = "golangci-lint run"
 
 [tasks."lint:actions"]
 description = "Lint GitHub Actions workflows and actions.lock with arbitre"
 run = "arbitre"
 
-[tasks."actions:lock"]
+[tasks."lock:actions"]
 description = "Pin actions and update .github/workflows/actions.lock"
 run = "gh-actions-lock"
 
-[tasks."actions:verify"]
+[tasks."verify:actions"]
 description = "Verify .github/workflows/actions.lock against the workflows and upstream"
 run = "gh-actions-lock --verify"
-
-[tasks.build]
-description = "Build k8sdepr binary"
-run = 'go build -ldflags "-s -w" -o k8sdepr'

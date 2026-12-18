@@ -7,10 +7,10 @@ To check YAML manifests or cluster resources instead, see [FairwindsOps/pluto](h
 
 # Install
 
-The analyzer is work in progress, so install it from the `wip` branch:
+Install it from the `main` branch:
 
 ```bash
-go install github.com/yoichiwo7/k8sdepr@wip
+go install github.com/yoichiwo7/k8sdepr@main
 ```
 
 # Usage

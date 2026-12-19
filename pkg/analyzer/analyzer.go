@@ -71,17 +71,27 @@ func run(pass *analysis.Pass) (any, error) {
 		}
 
 		if !ignoreRemoval && deprInfo.RemovedIn != "" && semver.Compare(targetVersion, deprInfo.RemovedIn) >= 0 {
-			pass.Reportf(ident.Pos(), "%v:%v is removed. Migrate to %v:%v. {deprecated=%v, removed=%v}",
-				apiVersion, kind, deprInfo.ReplacementAPI, kind, deprInfo.DeprecatedIn, deprInfo.RemovedIn)
+			pass.Reportf(ident.Pos(), "%s", message(apiVersion, kind, "removed", deprInfo))
 			return
 		}
 		if !ignoreDeprecation && deprInfo.DeprecatedIn != "" && semver.Compare(targetVersion, deprInfo.DeprecatedIn) >= 0 {
-			pass.Reportf(ident.Pos(), "%v:%v is deprecated. Migrate to %v:%v. {deprecated=%v, removed=%v}",
-				apiVersion, kind, deprInfo.ReplacementAPI, kind, deprInfo.DeprecatedIn, deprInfo.RemovedIn)
+			pass.Reportf(ident.Pos(), "%s", message(apiVersion, kind, "deprecated", deprInfo))
 		}
 	})
 
 	return nil, nil
+}
+
+// message builds a finding such as "extensions/v1beta1:Ingress is removed. Migrate to
+// networking.k8s.io/v1beta1:Ingress. {deprecated=v1.14.0, removed=v1.22.0}".
+// The migration sentence is left out when the data has no replacement API.
+func message(apiVersion, kind, state string, info version.DeprecationInfo) string {
+	migrate := ""
+	if info.ReplacementAPI != "" {
+		migrate = fmt.Sprintf(" Migrate to %v:%v.", info.ReplacementAPI, kind)
+	}
+	return fmt.Sprintf("%v:%v is %v.%v {deprecated=%v, removed=%v}",
+		apiVersion, kind, state, migrate, info.DeprecatedIn, info.RemovedIn)
 }
 
 // apiVersionOf returns the apiVersion (such as "apps/v1" or "v1" for the core group) of a

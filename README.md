@@ -29,6 +29,8 @@ Add `-ignoreDeprecation` or `-ignoreRemoval` to skip one kind of finding.
 ```
 
 Code that is not a Go module needs `go mod init` and `go mod vendor` before you run `k8sdepr`.
+`k8sdepr` reads the Kubernetes API types from your dependencies, so they must resolve. Run `go mod tidy` first if `go build` reports missing modules or `go.sum` entries.
+If a dependency cannot be resolved, `k8sdepr` prints the load errors, reports no findings for it and exits with status 1.
 
 # What it checks
 

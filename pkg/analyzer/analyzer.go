@@ -3,13 +3,14 @@ package analyzer
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
+	"go/types"
 	"strings"
 
 	"golang.org/x/mod/semver"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/passes/inspect"
-
-	//"golang.org/x/tools/go/analysis/unitchecker"
+	"golang.org/x/tools/go/ast/inspector"
 
 	"github.com/yoichiwo7/k8sdepr/pkg/version"
 )
@@ -17,8 +18,14 @@ import (
 const Doc = `find kubernetes api deprecation/removal in target version.
 -targetVersion must be set to run the check.`
 
-const KubeAPIImportPrefix = "k8s.io/api/"
-const KubeCoreAPIPrefix = "core/"
+// apiPackagePrefixes are the import path prefixes of packages that define the APIs served by
+// kube-apiserver itself: built-in resources, CustomResourceDefinition and APIService.
+// Types of CRDs that other projects define are out of scope.
+var apiPackagePrefixes = []string{
+	"k8s.io/api/",
+	"k8s.io/apiextensions-apiserver/pkg/apis/", // CustomResourceDefinition
+	"k8s.io/kube-aggregator/pkg/apis/",         // APIService
+}
 
 var Analyzer = &analysis.Analyzer{
 	Name:             "k8sdepr",
@@ -26,7 +33,6 @@ var Analyzer = &analysis.Analyzer{
 	Run:              run,
 	RunDespiteErrors: true,
 	Requires:         []*analysis.Analyzer{inspect.Analyzer},
-	FactTypes:        []analysis.Fact{new(foundFact)},
 }
 
 var targetVersion string   // -targetVersion flag
@@ -40,121 +46,77 @@ func init() {
 	Analyzer.Flags.BoolVar(&ignoreRemoval, "ignoreRemoval", ignoreRemoval, "ignore removal detection")
 }
 
-type kubeAPISelector struct {
-	APIVersion string
-	Kind       string
-	Selector   *ast.SelectorExpr
-}
-
 func run(pass *analysis.Pass) (any, error) {
 	if !semver.IsValid(targetVersion) {
 		return nil, fmt.Errorf("invalid semver: %v", targetVersion)
 	}
 
 	deprecationMap := version.GetDeprecationMap()
+	insp := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
 
-	for _, f := range pass.Files {
-		importPathMap := getImportPathMap(f.Imports)
-		// Get import map (key=name, value=path)
+	insp.Preorder([]ast.Node{(*ast.Ident)(nil)}, func(n ast.Node) {
+		ident := n.(*ast.Ident)
+		typeName, ok := pass.TypesInfo.Uses[ident].(*types.TypeName)
+		if !ok {
+			return
+		}
+		apiVersion, ok := apiVersionOf(typeName.Pkg())
+		if !ok {
+			return
+		}
+		kind := typeName.Name()
+		deprInfo, ok := deprecationMap[version.DeprecationKey{APIVersion: apiVersion, Kind: kind}]
+		if !ok {
+			return
+		}
 
-		ast.Inspect(f, func(n ast.Node) bool {
-			// Parse package and kind struct
-			k8sSelector, err := parseKubeAPISelector(n, importPathMap)
-			if err != nil {
-				return true
-			}
-
-			// Check Kubernetes API deprecation/removal
-			deprInfo, ok := deprecationMap[version.DeprecationKey{APIVersion: k8sSelector.APIVersion, Kind: k8sSelector.Kind}]
-			if !ok {
-				return true
-			}
-			if k8sSelector.APIVersion != deprInfo.APIVersion || k8sSelector.Kind != deprInfo.Kind {
-				return true
-			}
-			if !ignoreRemoval && semver.Compare(targetVersion, deprInfo.RemovedIn) >= 0 && deprInfo.RemovedIn != "" {
-				pass.Report(analysis.Diagnostic{
-					Pos: k8sSelector.Selector.Pos(),
-					Message: fmt.Sprintf("%v:%v is removed. Migrate to %v:%v. {deprecated=%v, removed=%v}",
-						k8sSelector.APIVersion, k8sSelector.Kind, deprInfo.ReplacementAPI, k8sSelector.Kind, deprInfo.DeprecatedIn, deprInfo.RemovedIn),
-				})
-				return true
-			}
-			if !ignoreDeprecation && semver.Compare(targetVersion, deprInfo.DeprecatedIn) >= 0 && deprInfo.DeprecatedIn != "" {
-				pass.Report(analysis.Diagnostic{
-					Pos: k8sSelector.Selector.Pos(),
-					Message: fmt.Sprintf("%v:%v is deprecated. Migrate to %v:%v. {deprecated=%v, removed=%v}",
-						k8sSelector.APIVersion, k8sSelector.Kind, deprInfo.ReplacementAPI, k8sSelector.Kind, deprInfo.DeprecatedIn, deprInfo.RemovedIn),
-				})
-				return true
-			}
-			return true
-		})
-	}
+		if !ignoreRemoval && deprInfo.RemovedIn != "" && semver.Compare(targetVersion, deprInfo.RemovedIn) >= 0 {
+			pass.Reportf(ident.Pos(), "%s", message(apiVersion, kind, "removed", deprInfo))
+			return
+		}
+		if !ignoreDeprecation && deprInfo.DeprecatedIn != "" && semver.Compare(targetVersion, deprInfo.DeprecatedIn) >= 0 {
+			pass.Reportf(ident.Pos(), "%s", message(apiVersion, kind, "deprecated", deprInfo))
+		}
+	})
 
 	return nil, nil
 }
 
-func parseKubeAPISelector(n ast.Node, importPathMap map[string]string) (*kubeAPISelector, error) {
-	retErr := fmt.Errorf("failed to parse selector")
-
-	selector, ok := n.(*ast.SelectorExpr)
-	if !ok {
-		return nil, retErr
+// message builds a finding such as "extensions/v1beta1:Ingress is removed. Migrate to
+// networking.k8s.io/v1beta1:Ingress. {deprecated=v1.14.0, removed=v1.22.0}".
+// The migration sentence is left out when the data has no replacement API.
+func message(apiVersion, kind, state string, info version.DeprecationInfo) string {
+	migrate := ""
+	if info.ReplacementAPI != "" {
+		migrate = fmt.Sprintf(" Migrate to %v:%v.", info.ReplacementAPI, kind)
 	}
-	xIdent, ok := selector.X.(*ast.Ident)
-	if !ok {
-		return nil, retErr
-	}
-	kind := selector.Sel.Name
-	pkgName := xIdent.Name
-
-	// Get matched apiVersion
-	apiVersion, ok := importPathMap[pkgName]
-	if !ok {
-		return nil, retErr
-	}
-
-	return &kubeAPISelector{
-		APIVersion: apiVersion,
-		Kind:       kind,
-		Selector:   selector,
-	}, nil
-
+	return fmt.Sprintf("%v:%v is %v.%v {deprecated=%v, removed=%v}",
+		apiVersion, kind, state, migrate, info.DeprecatedIn, info.RemovedIn)
 }
 
-func getImportPathMap(imports []*ast.ImportSpec) map[string]string {
-	importMap := map[string]string{}
-	for _, imp := range imports {
-		path := trimPath(imp.Path.Value)
-		localPkgName := imp.Name
-		if !strings.HasPrefix(path, KubeAPIImportPrefix) {
-			continue
-		}
-		apiVersion := strings.SplitAfter(path, KubeAPIImportPrefix)[1]
-		if strings.HasPrefix(apiVersion, KubeCoreAPIPrefix) {
-			apiVersion = strings.SplitAfter(apiVersion, KubeCoreAPIPrefix)[1]
-		}
+// apiVersionOf returns the apiVersion (such as "apps/v1" or "v1" for the core group) of a
+// Kubernetes API package. The group comes from the package's GroupName constant and the
+// version from its package name.
+func apiVersionOf(pkg *types.Package) (string, bool) {
+	if pkg == nil || !hasAPIPackagePrefix(pkg.Path()) {
+		return "", false
+	}
+	groupName, ok := pkg.Scope().Lookup("GroupName").(*types.Const)
+	if !ok || groupName.Val().Kind() != constant.String {
+		return "", false
+	}
+	group := constant.StringVal(groupName.Val())
+	if group == "" {
+		return pkg.Name(), true
+	}
+	return group + "/" + pkg.Name(), true
+}
 
-		if localPkgName != nil {
-			// has local import name
-			importMap[localPkgName.String()] = apiVersion
-		} else {
-			elems := strings.Split(path, "/")
-			pkgName := elems[len(elems)-1]
-			importMap[pkgName] = apiVersion
+func hasAPIPackagePrefix(path string) bool {
+	for _, prefix := range apiPackagePrefixes {
+		if strings.HasPrefix(path, prefix) {
+			return true
 		}
 	}
-	return importMap
+	return false
 }
-
-func trimPath(path string) string {
-	return strings.ReplaceAll(path, "\"", "")
-}
-
-// foundFact is a fact associated with functions that match -name.
-// We use it to exercise the fact machinery in tests.
-type foundFact struct{}
-
-func (*foundFact) String() string { return "found" }
-func (*foundFact) AFact()         {}
